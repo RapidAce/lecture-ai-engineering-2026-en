@@ -5,8 +5,12 @@ Rewriting descriptions changes whether the model uses a tool and which arguments
 """
 
 import json
+import random
 from functools import cache
+from typing import Annotated
 from pathlib import Path
+
+from pydantic import Field
 
 from app.config import api_error_message
 
@@ -79,6 +83,35 @@ def get_lecture_summary(lecture: int) -> str:
         available = sorted(p.stem for p in (DATA_DIR / "lectures").glob("*.md"))
         return f"Key points for Lecture {lecture:02d} are not available yet. Available sessions: {', '.join(available)}"
     return path.read_text(encoding="utf-8")
+
+def make_quiz(
+    lecture: int,
+    num_questions: Annotated[int, Field(ge=1, le=5, description="Number of questions, from 1 to 5")] = 1,
+) -> str:
+    """Make review questions from the glossary terms of one session (an integer starting at 1).
+
+    Use when the learner asks for a quiz or review questions, such as "Give me a quiz for Lecture 2".
+    Each answer is the glossary definition. Show the questions first and let the learner try before giving the answers.
+    """
+    # Homework (Implementation): a lecture without glossary terms gets a clear message instead of an error.
+    # Keep the important part within the first 120 characters so it is visible in --trace.
+    lectures = sorted({t["lecture"] for t in load_glossary()})
+    terms = [t for t in load_glossary() if t["lecture"] == lecture]
+    if not terms:
+        listed = ", ".join(str(n) for n in lectures)
+        return (
+            f"No quiz for Lecture {lecture}: the glossary only has terms for Lectures {listed}. "
+            "Ask the learner to choose one of these."
+        )
+    picked = random.sample(terms, min(num_questions, len(terms)))
+    return json.dumps(
+        [
+            {"question": f"What does \"{t['term']}\" mean?", "answer": t["definition"], "lecture": lecture}
+            for t in picked
+        ],
+        ensure_ascii=False,
+    )
+
 
 def search_materials(query: str) -> str:
     """Search the main materials for Lectures 01–03 and return relevant page text, titles, and page numbers.

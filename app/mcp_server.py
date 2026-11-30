@@ -28,6 +28,10 @@ server = MCPServer(
 server.tool()(tools.search_glossary)
 
 # TODO(Basic homework): expose get_lecture_summary as well
+server.tool()(tools.get_lecture_summary)
+
+# Homework (Implementation): my own tool, make_quiz from Lecture 03, with range checks
+server.tool()(tools.make_quiz)
 
 
 def main() -> None:
